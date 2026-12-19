@@ -24,12 +24,6 @@
   <rect x="4" y="4" width="120" height="120" rx="30" fill="url(#kc-bg)" stroke="#F59E0B" stroke-opacity="0.32" stroke-width="2.5"/>
   <rect x="4" y="4" width="120" height="120" rx="30" fill="url(#kc-glow)"/>
 
-  <!-- Subtle winter snow sparkles -->
-  <circle cx="27" cy="30" r="2.2" fill="#BAE6FD" opacity="0.75"/>
-  <circle cx="101" cy="28" r="2.6" fill="#E0F2FE" opacity="0.65"/>
-  <circle cx="23" cy="86" r="1.8" fill="#BAE6FD" opacity="0.5"/>
-  <circle cx="104" cy="80" r="2.0" fill="#FDE68A" opacity="0.55"/>
-
   <!-- Map Location Pin silhouette -->
   <path d="M64 18C43.565 18 27 34.39 27 54.61C27 79.42 56.67 101.95 61.96 105.78C63.18 106.66 64.82 106.66 66.04 105.78C71.33 101.95 101 79.42 101 54.61C101 34.39 84.435 18 64 18Z" fill="url(#kc-pin)"/>
 
