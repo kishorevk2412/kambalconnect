@@ -1,0 +1,740 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KambalConnect — India Cold-Wave Relief & Night Shelter Coordinator</title>
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              dark: "#0f172a",
+              amber: "#d97706",
+              warm: "#f59e0b",
+            },
+          },
+        },
+      },
+    };
+  </script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js" crossorigin=""></script>
+  <link rel="stylesheet" href="./styles.css?v=4" />
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Top Navigation Header -->
+  <header class="hero-glow text-white sticky top-0 z-40 shadow-lg border-b border-white/10">
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <!-- Brand -->
+      <button onclick="switchTab('map')" class="flex items-center gap-2.5 text-left shrink-0 focus:outline-none">
+        <span class="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-400 to-orange-600 flex items-center justify-center shadow-md shadow-amber-900/40">
+          <i data-lucide="flame" class="w-5 h-5 text-white"></i>
+        </span>
+        <div>
+          <div class="font-extrabold text-base sm:text-lg leading-tight tracking-tight">Kambal<span class="text-amber-400">Connect</span></div>
+          <div class="text-[11px] text-slate-300 hidden sm:block leading-none">Cold-Wave Relief · Rain Basera Coordinator</div>
+        </div>
+      </button>
+
+      <!-- Desktop Tabs -->
+      <nav class="hidden lg:flex items-center gap-1 bg-white/5 p-1 rounded-xl border border-white/10" aria-label="Primary navigation">
+        <button data-tab="map" class="nav-tab px-3.5 py-1.5 rounded-lg text-sm font-medium text-slate-300 hover:text-white transition flex items-center gap-1.5">
+          <i data-lucide="map-pin" class="w-4 h-4"></i> Live Map
+        </button>
+        <button data-tab="report" class="nav-tab px-3.5 py-1.5 rounded-lg text-sm font-medium text-slate-300 hover:text-white transition flex items-center gap-1.5">
+          <i data-lucide="sparkles" class="w-4 h-4"></i> AI Report
+        </button>
+        <button data-tab="shelters" class="nav-tab px-3.5 py-1.5 rounded-lg text-sm font-medium text-slate-300 hover:text-white transition flex items-center gap-1.5">
+          <i data-lucide="home" class="w-4 h-4"></i> Shelters
+        </button>
+        <button data-tab="planner" class="nav-tab px-3.5 py-1.5 rounded-lg text-sm font-medium text-slate-300 hover:text-white transition flex items-center gap-1.5">
+          <i data-lucide="route" class="w-4 h-4"></i> Drive Planner
+        </button>
+        <button data-tab="impact" class="nav-tab px-3.5 py-1.5 rounded-lg text-sm font-medium text-slate-300 hover:text-white transition flex items-center gap-1.5">
+          <i data-lucide="bar-chart-3" class="w-4 h-4"></i> Impact & AWS
+        </button>
+      </nav>
+
+      <!-- Right Controls -->
+      <div class="flex items-center gap-2.5 shrink-0">
+        <button onclick="switchTab('impact')" id="backend-badge" title="Click to view AWS status & architecture"
+          class="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-white/10 text-slate-200 border border-white/15 hover:bg-white/15 transition">
+          <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse" id="backend-dot"></span>
+          <span id="backend-label">Connecting…</span>
+        </button>
+        <button onclick="switchTab('report')"
+          class="btn-warm inline-flex items-center gap-1.5 font-extrabold text-xs sm:text-sm px-4 py-2 rounded-xl">
+          <i data-lucide="plus-circle" class="w-4 h-4"></i>
+          <span>Report Need</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Mobile Scrollable Tabs -->
+    <nav class="lg:hidden flex items-center gap-1.5 px-3 pb-2.5 overflow-x-auto no-scrollbar border-t border-white/5 pt-2" aria-label="Mobile navigation">
+      <button data-tab="map" class="nav-tab shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 flex items-center gap-1.5">
+        <i data-lucide="map-pin" class="w-3.5 h-3.5"></i> Map
+      </button>
+      <button data-tab="report" class="nav-tab shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 flex items-center gap-1.5">
+        <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> AI Report
+      </button>
+      <button data-tab="shelters" class="nav-tab shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 flex items-center gap-1.5">
+        <i data-lucide="home" class="w-3.5 h-3.5"></i> Shelters
+      </button>
+      <button data-tab="planner" class="nav-tab shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 flex items-center gap-1.5">
+        <i data-lucide="route" class="w-3.5 h-3.5"></i> Planner
+      </button>
+      <button data-tab="impact" class="nav-tab shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 flex items-center gap-1.5">
+        <i data-lucide="bar-chart-3" class="w-3.5 h-3.5"></i> Impact & AWS
+      </button>
+    </nav>
+  </header>
+
+  <!-- Live Compact Stats Strip -->
+  <section class="bg-white border-b border-slate-200/80 shadow-sm">
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 py-2.5 grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
+      <div class="flex items-center gap-2.5">
+        <span class="w-8 h-8 rounded-lg bg-red-50 text-red-600 flex items-center justify-center shrink-0">
+          <i data-lucide="alert-triangle" class="w-4 h-4"></i>
+        </span>
+        <div>
+          <div class="text-[11px] uppercase tracking-wide font-semibold text-slate-500">Critical Open</div>
+          <div class="font-extrabold text-slate-900 leading-tight" id="stat-critical">—</div>
+        </div>
+      </div>
+      <div class="flex items-center gap-2.5">
+        <span class="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+          <i data-lucide="heart-handshake" class="w-4 h-4"></i>
+        </span>
+        <div>
+          <div class="text-[11px] uppercase tracking-wide font-semibold text-slate-500">Blankets Pledged</div>
+          <div class="font-extrabold text-slate-900 leading-tight" id="stat-blankets">—</div>
+        </div>
+      </div>
+      <div class="flex items-center gap-2.5">
+        <span class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+          <i data-lucide="soup" class="w-4 h-4"></i>
+        </span>
+        <div>
+          <div class="text-[11px] uppercase tracking-wide font-semibold text-slate-500">Meals Delivered</div>
+          <div class="font-extrabold text-slate-900 leading-tight" id="stat-meals">—</div>
+        </div>
+      </div>
+      <div class="flex items-center gap-2.5">
+        <span class="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+          <i data-lucide="bed-double" class="w-4 h-4"></i>
+        </span>
+        <div>
+          <div class="text-[11px] uppercase tracking-wide font-semibold text-slate-500">Shelter Beds Free</div>
+          <div class="font-extrabold text-slate-900 leading-tight" id="stat-beds">—</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 py-5 space-y-5">
+
+    <!-- ==================== TAB 1: LIVE RELIEF MAP ==================== -->
+    <section id="tab-map" class="tab-panel space-y-4">
+      <!-- Atmospheric Compact Hero Banner -->
+      <div class="winter-banner rounded-3xl px-5 sm:px-7 py-5 text-white border border-white/10">
+        <div class="snow-layer" aria-hidden="true">
+          <span class="snowflake">❄</span><span class="snowflake">•</span><span class="snowflake">❄</span>
+          <span class="snowflake">•</span><span class="snowflake">❄</span><span class="snowflake">•</span>
+          <span class="snowflake">❄</span><span class="snowflake">•</span><span class="snowflake">❄</span>
+        </div>
+        <div class="relative z-10 flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+          <div class="space-y-1.5 max-w-2xl">
+            <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-white/10 border border-white/15 text-[11px] font-bold tracking-wide text-amber-300">
+              <span class="w-2 h-2 rounded-full bg-emerald-400 live-beacon"></span>
+              INDIA COLD-WAVE RELIEF NETWORK · LIVE
+            </div>
+            <h1 class="text-xl sm:text-2xl lg:text-[26px] font-extrabold tracking-tight leading-snug">
+              Turn messy winter alerts into <span class="bg-gradient-to-r from-amber-300 via-orange-300 to-amber-200 bg-clip-text text-transparent">warmth on the map.</span>
+            </h1>
+            <p class="text-xs sm:text-sm text-slate-300/95 leading-relaxed">
+              AI-triaged alerts in <strong>English, Hinglish &amp; Hindi</strong> · Live <em>Rain Basera</em> bed availability · Zero double-deliveries.
+            </p>
+          </div>
+          <div class="flex flex-col items-start xl:items-end gap-2.5 shrink-0">
+            <div class="flex flex-wrap gap-1.5" id="hero-city-temps">
+              <button onclick="selectCityFilter('Amritsar')" class="temp-chip px-2.5 py-1 rounded-full text-[11px] font-semibold">Amritsar <span class="text-sky-300 font-bold">4°C</span></button>
+              <button onclick="selectCityFilter('Delhi NCR')" class="temp-chip px-2.5 py-1 rounded-full text-[11px] font-semibold">Delhi <span class="text-sky-300 font-bold">6°C</span></button>
+              <button onclick="selectCityFilter('Lucknow')" class="temp-chip px-2.5 py-1 rounded-full text-[11px] font-semibold">Lucknow <span class="text-sky-300 font-bold">7°C</span></button>
+              <button onclick="selectCityFilter('Jaipur')" class="temp-chip px-2.5 py-1 rounded-full text-[11px] font-semibold">Jaipur <span class="text-sky-300 font-bold">7°C</span></button>
+              <button onclick="selectCityFilter('Patna')" class="temp-chip px-2.5 py-1 rounded-full text-[11px] font-semibold">Patna <span class="text-sky-300 font-bold">8°C</span></button>
+              <button onclick="selectCityFilter('Kanpur')" class="temp-chip px-2.5 py-1 rounded-full text-[11px] font-semibold">Kanpur <span class="text-sky-300 font-bold">6°C</span></button>
+            </div>
+            <div class="flex items-center gap-2">
+              <button onclick="switchTab('report')" class="btn-warm px-3.5 py-1.5 rounded-xl text-xs font-extrabold inline-flex items-center gap-1.5">
+                <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> Paste Hinglish Alert
+              </button>
+              <button onclick="switchTab('planner')" class="px-3.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-bold text-white inline-flex items-center gap-1.5 transition">
+                <i data-lucide="route" class="w-3.5 h-3.5 text-amber-300"></i> Plan Drive
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        <!-- Left Feed Panel -->
+        <div class="lg:col-span-5 xl:col-span-4 glass-card rounded-2xl overflow-hidden flex flex-col lg:h-[calc(100vh-215px)] min-h-[500px]">
+          <div class="p-4 border-b border-slate-100 space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <h1 class="font-bold text-slate-900 text-base flex items-center gap-1.5">
+                Live Relief Alerts
+                <span id="needs-count-pill" class="text-xs font-semibold bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full">0</span>
+              </h1>
+              <button onclick="refreshAll()" title="Refresh live data" class="text-xs font-semibold text-slate-500 hover:text-slate-900 flex items-center gap-1">
+                <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Sync
+              </button>
+            </div>
+
+            <!-- Search -->
+            <div class="relative">
+              <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+              <input id="filter-search" type="text" placeholder="Search station, hospital, landmark…"
+                class="w-full pl-9 pr-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-400 focus:border-amber-400" />
+            </div>
+
+            <!-- City Pills -->
+            <div id="city-filter-pills" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5"></div>
+
+            <!-- Urgency & Status Filters -->
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <div class="flex items-center gap-1" id="urgency-filter-pills">
+                <button data-urgency="all" class="urg-pill px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-900 text-white">All</button>
+                <button data-urgency="critical" class="urg-pill px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-red-50 hover:text-red-700">Critical</button>
+                <button data-urgency="high" class="urg-pill px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-amber-50 hover:text-amber-700">High</button>
+                <button data-urgency="normal" class="urg-pill px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-sky-50 hover:text-sky-700">Normal</button>
+              </div>
+              <label class="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 cursor-pointer select-none">
+                <input id="toggle-shelters" type="checkbox" checked class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
+                Show Shelters
+              </label>
+            </div>
+          </div>
+
+          <!-- Needs List -->
+          <div id="needs-list" class="p-3 space-y-2.5 overflow-y-auto nice-scroll flex-1"></div>
+        </div>
+
+        <!-- Right Map Panel -->
+        <div class="lg:col-span-7 xl:col-span-8 glass-card rounded-2xl overflow-hidden relative h-[480px] lg:h-[calc(100vh-215px)] min-h-[500px]">
+          <div id="relief-map" class="w-full h-full"></div>
+
+          <!-- Map Legend Overlay -->
+          <div class="absolute bottom-4 left-4 z-[400] bg-white/95 backdrop-blur-sm border border-slate-200 rounded-xl shadow-md px-3 py-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-semibold text-slate-700">
+            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-red-600"></span> Critical Need</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-600"></span> High Need</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-sky-600"></span> Normal</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-600"></span> Claimed / Done</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-indigo-600"></span> Rain Basera</span>
+          </div>
+
+          <!-- Top-Right Map Controls -->
+          <div class="absolute top-3 right-3 z-[400] flex flex-wrap items-center justify-end gap-2 max-w-[calc(100%-64px)]">
+            <div class="bg-white/95 backdrop-blur-md border border-slate-200/90 shadow-lg rounded-xl p-0.5 flex items-center text-[11px] font-bold">
+              <button data-basemap="satellite" onclick="setBasemap('satellite')" class="basemap-btn px-2.5 py-1 rounded-lg bg-slate-900 text-white transition">Satellite</button>
+              <button data-basemap="roadmap" onclick="setBasemap('roadmap')" class="basemap-btn px-2.5 py-1 rounded-lg text-slate-600 hover:bg-slate-100 transition">Google Map</button>
+              <button data-basemap="terrain" onclick="setBasemap('terrain')" class="basemap-btn px-2.5 py-1 rounded-lg text-slate-600 hover:bg-slate-100 transition">Terrain</button>
+              <button data-basemap="dark" onclick="setBasemap('dark')" class="basemap-btn px-2.5 py-1 rounded-lg text-slate-600 hover:bg-slate-100 transition">Night</button>
+            </div>
+            <button onclick="locateUserOnMap()" title="Center on my GPS location"
+              class="bg-white/95 hover:bg-white backdrop-blur-md border border-slate-200/90 shadow-lg rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-700 flex items-center gap-1 transition">
+              <i data-lucide="locate-fixed" class="w-3.5 h-3.5 text-indigo-600"></i> <span class="hidden sm:inline">Near Me</span>
+            </button>
+            <button onclick="fitAllMarkers()" title="Zoom to all visible pins"
+              class="bg-white/95 hover:bg-white backdrop-blur-md border border-slate-200/90 shadow-lg rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-700 flex items-center gap-1 transition">
+              <i data-lucide="maximize-2" class="w-3.5 h-3.5"></i> <span class="hidden sm:inline">Fit India</span>
+            </button>
+          </div>
+
+          <!-- Top-Left Live Status Pill (right of zoom buttons) -->
+          <div class="absolute top-3 left-14 z-[400] hidden sm:flex items-center gap-1.5 bg-white/95 backdrop-blur-md border border-slate-200/90 shadow-md rounded-xl px-2.5 py-1.5 text-[11px] font-bold text-slate-700">
+            <span class="w-2 h-2 rounded-full bg-emerald-500 live-beacon"></span>
+            <span id="map-live-summary">Live India Relief Layer</span>
+            <span class="text-slate-300">|</span>
+            <label class="inline-flex items-center gap-1 cursor-pointer select-none text-slate-600 hover:text-slate-900">
+              <input id="toggle-heat-zones" type="checkbox" checked class="rounded border-slate-300 text-amber-500 focus:ring-amber-400 w-3.5 h-3.5" />
+              Cold Zones
+            </label>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: AI SMART REPORT ==================== -->
+    <section id="tab-report" class="tab-panel hidden">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        <!-- Step 1: Unstructured Message Input -->
+        <div class="lg:col-span-5 ai-glow-card rounded-2xl p-5 space-y-4">
+          <div class="flex items-start gap-3">
+            <span class="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+              <i data-lucide="sparkles" class="w-5 h-5"></i>
+            </span>
+            <div>
+              <h2 class="font-extrabold text-lg text-slate-900">AI Smart Report Triage</h2>
+              <p class="text-xs text-slate-500 mt-0.5">
+                Paste any messy WhatsApp/SMS message in <strong>English, Hinglish, or Hindi</strong>. Amazon Bedrock turns it into a structured map pin instantly.
+              </p>
+            </div>
+          </div>
+
+          <div>
+            <label class="text-xs font-bold text-slate-700 uppercase tracking-wide mb-1.5 block">Try a sample message</label>
+            <div class="space-y-1.5" id="sample-messages"></div>
+          </div>
+
+          <div>
+            <label for="ai-message-input" class="text-xs font-bold text-slate-700 uppercase tracking-wide mb-1.5 block">Field Message</label>
+            <textarea id="ai-message-input" rows="4"
+              placeholder="e.g. Old Delhi station gate 2 ke paas 15 logon ko kambal aur garam chai chahiye, bahut thand hai…"
+              class="w-full p-3 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-400 focus:bg-white transition resize-none"></textarea>
+          </div>
+
+          <button id="btn-analyze-ai" onclick="analyzeMessageWithAI()"
+            class="w-full py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-sm transition disabled:opacity-60">
+            <i data-lucide="wand-2" class="w-4 h-4 text-amber-400"></i>
+            <span>Analyze & Auto-Fill Form</span>
+          </button>
+
+          <div id="ai-result-box" class="hidden rounded-xl border border-amber-200 bg-amber-50/70 p-3.5 text-xs space-y-1.5">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <span class="font-bold text-amber-900 inline-flex items-center gap-1">
+                <i data-lucide="cpu" class="w-3.5 h-3.5"></i> <span id="ai-res-engine">—</span>
+              </span>
+              <span class="px-2 py-0.5 rounded-full bg-white text-amber-800 font-semibold border border-amber-200" id="ai-res-lang">—</span>
+            </div>
+            <p class="text-amber-950/90 leading-relaxed" id="ai-res-reasoning"></p>
+            <div class="text-slate-700 pt-1 border-t border-amber-200/70">
+              <span class="font-bold">Suggested Action:</span> <span id="ai-res-action"></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Step 2: Review & Post Form -->
+        <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+          <div class="flex items-center justify-between gap-2 pb-4 border-b border-slate-100 mb-4">
+            <div>
+              <h2 class="font-extrabold text-lg text-slate-900">Verify & Post Relief Pin</h2>
+              <p class="text-xs text-slate-500">Review the AI-extracted details or fill manually before publishing to the live map.</p>
+            </div>
+            <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600" id="form-mode-badge">Step 2 of 2</span>
+          </div>
+
+          <form id="need-form" onsubmit="submitNeedForm(event)" class="space-y-4">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label class="text-xs font-bold text-slate-700 block mb-1">City *</label>
+                <select id="form-city" required class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-amber-400 focus:outline-none"></select>
+              </div>
+              <div>
+                <label class="text-xs font-bold text-slate-700 block mb-1">Urgency Level *</label>
+                <select id="form-urgency" required class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-amber-400 focus:outline-none">
+                  <option value="critical">🔴 Critical (Elderly / Kids / Freezing)</option>
+                  <option value="high" selected>🟠 High (Needed Tonight)</option>
+                  <option value="normal">🔵 Normal (Backup / Upcoming)</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label class="text-xs font-bold text-slate-700 block mb-1">Landmark / Exact Spot *</label>
+              <input id="form-landmark" required type="text" placeholder="e.g. Old Delhi Railway Station Gate 2"
+                class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-amber-400 focus:outline-none" />
+            </div>
+
+            <div>
+              <label class="text-xs font-bold text-slate-700 block mb-1">Situation Summary *</label>
+              <textarea id="form-description" required rows="2" placeholder="Short description for donors and volunteers…"
+                class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-amber-400 focus:outline-none resize-none"></textarea>
+            </div>
+
+            <div class="grid grid-cols-3 gap-3">
+              <div>
+                <label class="text-xs font-bold text-slate-700 block mb-1">People Count *</label>
+                <input id="form-people" type="number" min="1" max="500" value="10" required
+                  class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-amber-400 focus:outline-none" />
+              </div>
+              <div>
+                <label class="text-xs font-bold text-slate-700 block mb-1">Blankets Needed</label>
+                <input id="form-blankets" type="number" min="0" max="500" value="10"
+                  class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-amber-400 focus:outline-none" />
+              </div>
+              <div>
+                <label class="text-xs font-bold text-slate-700 block mb-1">Meals / Tea</label>
+                <input id="form-meals" type="number" min="0" max="500" value="10"
+                  class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-amber-400 focus:outline-none" />
+              </div>
+            </div>
+
+            <div>
+              <label class="text-xs font-bold text-slate-700 block mb-1.5">Items Needed</label>
+              <div class="flex flex-wrap gap-2" id="form-items-group">
+                <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-semibold cursor-pointer">
+                  <input type="checkbox" value="blankets" checked class="item-cb rounded text-amber-600" /> Blankets
+                </label>
+                <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-semibold cursor-pointer">
+                  <input type="checkbox" value="meals" checked class="item-cb rounded text-amber-600" /> Hot Meals
+                </label>
+                <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-semibold cursor-pointer">
+                  <input type="checkbox" value="tea" class="item-cb rounded text-amber-600" /> Warm Tea
+                </label>
+                <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-semibold cursor-pointer">
+                  <input type="checkbox" value="jackets" class="item-cb rounded text-amber-600" /> Jackets / Caps
+                </label>
+                <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-semibold cursor-pointer">
+                  <input type="checkbox" value="shelter" class="item-cb rounded text-amber-600" /> Night Shelter
+                </label>
+                <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-semibold cursor-pointer">
+                  <input type="checkbox" value="medical" class="item-cb rounded text-amber-600" /> Medical Aid
+                </label>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label class="text-xs font-bold text-slate-700 block mb-1">Latitude</label>
+                <input id="form-lat" type="number" step="0.00001" value="28.6619" required
+                  class="w-full px-3 py-2 text-xs font-mono bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-amber-400 focus:outline-none" />
+              </div>
+              <div>
+                <label class="text-xs font-bold text-slate-700 block mb-1">Longitude</label>
+                <input id="form-lng" type="number" step="0.00001" value="77.2274" required
+                  class="w-full px-3 py-2 text-xs font-mono bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-amber-400 focus:outline-none" />
+              </div>
+              <div>
+                <label class="text-xs font-bold text-slate-700 block mb-1">Your Name</label>
+                <input id="form-reporter" type="text" placeholder="Community Spotter"
+                  class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-amber-400 focus:outline-none" />
+              </div>
+            </div>
+
+            <input id="form-suggested-action" type="hidden" value="" />
+            <input id="form-ai-engine" type="hidden" value="manual" />
+
+            <div class="flex items-center justify-end gap-2.5 pt-2">
+              <button type="button" onclick="resetReportForm()" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100 transition">Clear</button>
+              <button type="submit" id="btn-submit-need"
+                class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-extrabold text-sm shadow-md flex items-center gap-2 transition">
+                <i data-lucide="map-pin-plus" class="w-4 h-4"></i>
+                Post Urgent Alert
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: RAIN BASERA SHELTERS ==================== -->
+    <section id="tab-shelters" class="tab-panel hidden space-y-4">
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 class="font-extrabold text-lg text-slate-900 flex items-center gap-2">
+            <span class="w-8 h-8 rounded-lg bg-indigo-100 text-indigo-700 flex items-center justify-center"><i data-lucide="home" class="w-4 h-4"></i></span>
+            Night Shelters (Rain Basera) Directory
+          </h2>
+          <p class="text-xs text-slate-500 mt-0.5">Live bed availability, blanket stocks, and family-friendly facilities updated by coordinators.</p>
+        </div>
+        <select id="shelter-city-filter" onchange="renderShelters()" class="px-3.5 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-700 focus:ring-2 focus:ring-indigo-400 focus:outline-none">
+          <option value="all">All Cities</option>
+        </select>
+      </div>
+      <div id="shelters-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"></div>
+    </section>
+
+    <!-- ==================== TAB 4: AI DRIVE PLANNER ==================== -->
+    <section id="tab-planner" class="tab-panel hidden space-y-5">
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+        <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+          <div class="max-w-xl">
+            <h2 class="font-extrabold text-lg text-slate-900 flex items-center gap-2">
+              <span class="w-8 h-8 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center"><i data-lucide="route" class="w-4 h-4"></i></span>
+              AI Volunteer Drive Planner
+            </h2>
+            <p class="text-xs text-slate-500 mt-1">
+              Have blankets or warm meals ready? Generate an urgency-weighted delivery route, packing checklist, and WhatsApp briefing message in one click.
+            </p>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 w-full lg:w-auto">
+            <div>
+              <label class="text-[11px] font-bold text-slate-600 uppercase block mb-1">City</label>
+              <select id="plan-city" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl font-semibold"></select>
+            </div>
+            <div>
+              <label class="text-[11px] font-bold text-slate-600 uppercase block mb-1">Vehicle</label>
+              <select id="plan-vehicle" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl font-semibold">
+                <option value="scooter">Scooter (3 stops)</option>
+                <option value="car" selected>Car / Hatchback</option>
+                <option value="tempo">Tempo / Van</option>
+              </select>
+            </div>
+            <div>
+              <label class="text-[11px] font-bold text-slate-600 uppercase block mb-1">Blankets</label>
+              <input id="plan-blankets" type="number" min="0" max="500" value="25" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl font-semibold" />
+            </div>
+            <div>
+              <label class="text-[11px] font-bold text-slate-600 uppercase block mb-1">Meals</label>
+              <input id="plan-meals" type="number" min="0" max="500" value="30" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl font-semibold" />
+            </div>
+          </div>
+          <button id="btn-generate-plan" onclick="generateDrivePlan()"
+            class="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm flex items-center justify-center gap-2 shrink-0 shadow-sm transition">
+            <i data-lucide="navigation" class="w-4 h-4 text-amber-400"></i>
+            Build Route
+          </button>
+        </div>
+      </div>
+
+      <div id="planner-output" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        <div class="lg:col-span-7 space-y-4">
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="px-2.5 py-1 rounded-full bg-amber-100 text-amber-900 text-xs font-bold" id="plan-meta-time">—</span>
+                <span class="px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-800 text-xs font-bold" id="plan-meta-dist">—</span>
+                <span class="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-800 text-xs font-bold" id="plan-meta-people">—</span>
+              </div>
+              <span class="text-[11px] font-mono text-slate-500" id="plan-engine"></span>
+            </div>
+            <p class="text-sm text-slate-700 leading-relaxed mb-4" id="plan-summary"></p>
+            <div id="plan-stops-list" class="space-y-3"></div>
+          </div>
+        </div>
+
+        <div class="lg:col-span-5 space-y-4">
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="px-4 py-2.5 border-b border-slate-100 text-xs font-bold text-slate-700 flex items-center gap-1.5">
+              <i data-lucide="map" class="w-3.5 h-3.5 text-amber-600"></i> Route Preview
+            </div>
+            <div id="route-map" class="w-full h-64"></div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-3">
+            <h3 class="text-xs font-bold text-slate-800 uppercase tracking-wide flex items-center gap-1.5">
+              <i data-lucide="clipboard-check" class="w-4 h-4 text-emerald-600"></i> Packing Checklist
+            </h3>
+            <ul id="plan-checklist" class="space-y-1.5 text-xs text-slate-700"></ul>
+            <h3 class="text-xs font-bold text-slate-800 uppercase tracking-wide pt-2 border-t border-slate-100 flex items-center gap-1.5">
+              <i data-lucide="shield-check" class="w-4 h-4 text-indigo-600"></i> Cold-Wave Safety Tips
+            </h3>
+            <ul id="plan-safety" class="space-y-1.5 text-xs text-slate-700"></ul>
+          </div>
+
+          <div class="bg-slate-900 text-slate-100 rounded-2xl p-4 space-y-2.5 shadow-sm">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold text-amber-400 flex items-center gap-1.5">
+                <i data-lucide="message-square-share" class="w-4 h-4"></i> WhatsApp Volunteer Brief
+              </span>
+              <button onclick="copyWhatsappBrief()" class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 transition flex items-center gap-1">
+                <i data-lucide="copy" class="w-3 h-3"></i> Copy
+              </button>
+            </div>
+            <pre id="plan-whatsapp" class="text-[11px] font-mono whitespace-pre-wrap text-slate-200 leading-relaxed"></pre>
+          </div>
+        </div>
+      </div>
+
+      <div id="planner-empty" class="bg-white rounded-2xl border border-dashed border-slate-300 p-10 text-center text-slate-500">
+        <i data-lucide="compass" class="w-10 h-10 mx-auto text-slate-300 mb-2"></i>
+        <p class="font-semibold text-slate-700">Ready to plan tonight's drive</p>
+        <p class="text-xs mt-1">Select a city, vehicle, and supplies above, then click <strong>Build Route</strong>.</p>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 5: IMPACT & AWS ==================== -->
+    <section id="tab-impact" class="tab-panel hidden space-y-5">
+      <!-- KPI Row -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-4" id="impact-kpis"></div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        <!-- City Coverage Breakdown -->
+        <div class="lg:col-span-6 bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+          <h3 class="font-extrabold text-base text-slate-900 mb-1">Cold-Wave City Coverage</h3>
+          <p class="text-xs text-slate-500 mb-4">Blankets pledged vs. needed across active relief cities.</p>
+          <div id="city-breakdown" class="space-y-4"></div>
+        </div>
+
+        <!-- AWS Stack & Health -->
+        <div class="lg:col-span-6 aws-dark-panel text-white rounded-2xl p-5 space-y-4 border border-white/10">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div>
+              <h3 class="font-extrabold text-base flex items-center gap-2">
+                <i data-lucide="cloud" class="w-5 h-5 text-amber-400"></i> AWS Serverless Architecture
+              </h3>
+              <p class="text-xs text-slate-400 mt-0.5">Live runtime configuration from <code class="font-mono text-amber-300">GET /api/health</code></p>
+            </div>
+            <span id="aws-mode-pill" class="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-400/30">—</span>
+          </div>
+
+          <!-- Flow Diagram Pills -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center text-[11px]">
+            <div class="bg-white/5 border border-white/10 rounded-xl p-2.5">
+              <div class="font-bold text-amber-300">S3 / Amplify</div>
+              <div class="text-slate-400 mt-0.5">Web Frontend</div>
+            </div>
+            <div class="bg-white/5 border border-white/10 rounded-xl p-2.5">
+              <div class="font-bold text-sky-300">API GW + Lambda</div>
+              <div class="text-slate-400 mt-0.5">FastAPI + Mangum</div>
+            </div>
+            <div class="bg-white/5 border border-white/10 rounded-xl p-2.5">
+              <div class="font-bold text-emerald-300">DynamoDB</div>
+              <div class="text-slate-400 mt-0.5">3 On-Demand Tables</div>
+            </div>
+            <div class="bg-white/5 border border-white/10 rounded-xl p-2.5">
+              <div class="font-bold text-purple-300">Amazon Bedrock</div>
+              <div class="text-slate-400 mt-0.5">Nova / Claude AI</div>
+            </div>
+          </div>
+
+          <pre id="health-json" class="bg-black/40 border border-white/10 rounded-xl p-3 text-[11px] font-mono text-emerald-300 overflow-x-auto"></pre>
+        </div>
+      </div>
+
+      <!-- Pledges Verification Tracker -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-2">
+          <div>
+            <h3 class="font-extrabold text-base text-slate-900">Donor Pledges & Delivery Verification</h3>
+            <p class="text-xs text-slate-500">Click <strong>Mark Delivered</strong> once supplies reach the spot so live impact stats update.</p>
+          </div>
+          <span id="pledges-count-pill" class="text-xs font-semibold bg-slate-100 text-slate-600 px-2.5 py-1 rounded-full">0</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-sm">
+            <thead class="bg-slate-50 text-[11px] uppercase tracking-wide text-slate-500">
+              <tr>
+                <th class="px-5 py-3">Donor / NGO</th>
+                <th class="px-4 py-3">Location</th>
+                <th class="px-4 py-3">Committed</th>
+                <th class="px-4 py-3">Status</th>
+                <th class="px-5 py-3 text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody id="pledges-tbody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Footer -->
+  <footer class="border-t border-slate-200 bg-white mt-6">
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 py-3.5 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+      <div>Built for <strong>WeMakeDevs × AWS Builder Center — Winter Hacks 2026</strong> · KambalConnect</div>
+      <div class="flex items-center gap-3">
+        <span>Emergency India: <strong class="text-slate-700">112</strong></span>
+        <span>·</span>
+        <span>Powered by FastAPI, Lambda, DynamoDB & Amazon Bedrock</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ==================== MODAL: CLAIM PLEDGE ==================== -->
+  <div id="pledge-modal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden">
+      <div class="px-5 py-4 bg-slate-900 text-white flex items-center justify-between">
+        <div>
+          <h3 class="font-extrabold text-base">Claim Relief Pledge</h3>
+          <p class="text-xs text-slate-300 mt-0.5" id="pledge-modal-landmark">—</p>
+        </div>
+        <button onclick="closePledgeModal()" class="text-slate-400 hover:text-white p-1"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form onsubmit="submitPledge(event)" class="p-5 space-y-3.5">
+        <input type="hidden" id="pledge-need-id" />
+        <div class="bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-900" id="pledge-modal-gap"></div>
+        <div>
+          <label class="text-xs font-bold text-slate-700 block mb-1">Your Name / NGO *</label>
+          <input id="pledge-donor-name" required type="text" placeholder="e.g. Delhi Youth Warmth Club"
+            class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-amber-400 focus:outline-none" />
+        </div>
+        <div>
+          <label class="text-xs font-bold text-slate-700 block mb-1">Contact Phone (optional)</label>
+          <input id="pledge-donor-phone" type="text" placeholder="+91-98XXXXXXXX"
+            class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-amber-400 focus:outline-none" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="text-xs font-bold text-slate-700 block mb-1">Blankets to Bring</label>
+            <input id="pledge-blankets" type="number" min="0" max="500" value="0"
+              class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-amber-400 focus:outline-none" />
+          </div>
+          <div>
+            <label class="text-xs font-bold text-slate-700 block mb-1">Warm Meals / Tea</label>
+            <input id="pledge-meals" type="number" min="0" max="500" value="0"
+              class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-amber-400 focus:outline-none" />
+          </div>
+        </div>
+        <div>
+          <label class="text-xs font-bold text-slate-700 block mb-1">ETA / Note</label>
+          <input id="pledge-note" type="text" placeholder="e.g. Arriving by 9:30 PM with woollen blankets"
+            class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-amber-400 focus:outline-none" />
+        </div>
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button type="button" onclick="closePledgeModal()" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100">Cancel</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-sm shadow-sm">
+            Confirm Pledge
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: UPDATE SHELTER ==================== -->
+  <div id="shelter-modal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full overflow-hidden">
+      <div class="px-5 py-4 bg-indigo-900 text-white flex items-center justify-between">
+        <div>
+          <h3 class="font-extrabold text-base">Update Shelter Stock</h3>
+          <p class="text-xs text-indigo-200 mt-0.5" id="shelter-modal-name">—</p>
+        </div>
+        <button onclick="closeShelterModal()" class="text-indigo-200 hover:text-white p-1"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form onsubmit="submitShelterUpdate(event)" class="p-5 space-y-3.5">
+        <input type="hidden" id="shelter-edit-id" />
+        <div>
+          <label class="text-xs font-bold text-slate-700 block mb-1">Occupied Beds <span id="shelter-modal-cap" class="font-normal text-slate-500"></span></label>
+          <input id="shelter-edit-occupied" type="number" min="0" required
+            class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-400 focus:outline-none" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="text-xs font-bold text-slate-700 block mb-1">Blankets in Stock</label>
+            <input id="shelter-edit-blankets" type="number" min="0" required
+              class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-400 focus:outline-none" />
+          </div>
+          <div>
+            <label class="text-xs font-bold text-slate-700 block mb-1">Hot Meals Ready</label>
+            <input id="shelter-edit-meals" type="number" min="0" required
+              class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-400 focus:outline-none" />
+          </div>
+        </div>
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button type="button" onclick="closeShelterModal()" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100">Cancel</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-sm shadow-sm">
+            Save Update
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-[60] flex flex-col gap-2 max-w-sm"></div>
+
+  <script src="./config.js?v=5"></script>
+  <script src="./app.js?v=5"></script>
+</body>
+</html>

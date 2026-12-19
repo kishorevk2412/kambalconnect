@@ -1,0 +1,15 @@
+version: 1
+frontend:
+  phases:
+    build:
+      commands:
+        - |
+          if [ -n "$KAMBAL_API_URL" ]; then
+            echo "window.KAMBAL_CONFIG = { API_BASE_URL: '$KAMBAL_API_URL' };" > frontend/config.js
+          fi
+  artifacts:
+    baseDirectory: frontend
+    files:
+      - '**/*'
+  cache:
+    paths: []

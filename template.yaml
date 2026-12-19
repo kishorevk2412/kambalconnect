@@ -1,0 +1,263 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  KambalConnect — Hyperlocal Cold-Wave Relief & Night Shelter Coordinator
+  (WeMakeDevs x AWS Builder Center Winter Hacks 2026)
+
+Parameters:
+  StageName:
+    Type: String
+    Default: prod
+    AllowedValues: [dev, prod]
+  BedrockModelId:
+    Type: String
+    Default: apac.amazon.nova-lite-v1:0
+    Description: >
+      Amazon Bedrock model ID or cross-region inference profile.
+      Examples: apac.amazon.nova-lite-v1:0, amazon.nova-micro-v1:0, anthropic.claude-3-5-haiku-20241022-v1:0
+  BedrockRegion:
+    Type: String
+    Default: ap-south-1
+    Description: AWS region where Bedrock model access is enabled.
+  AllowedCorsOrigins:
+    Type: String
+    Default: "*"
+    Description: Comma-separated allowed CORS origins (tighten to your custom domain in production).
+  EnableCloudFront:
+    Type: String
+    Default: "false"
+    AllowedValues: ["true", "false"]
+    Description: >
+      Set to "true" only after your AWS account is verified for CloudFront.
+      When "false", the HTTPS API Gateway + Lambda URL serves the frontend directly and S3 stores static assets.
+
+Conditions:
+  UseCloudFront: !Equals [!Ref EnableCloudFront, "true"]
+
+Globals:
+  Function:
+    Timeout: 29
+    MemorySize: 512
+    Runtime: python3.12
+    Architectures:
+      - x86_64
+    Environment:
+      Variables:
+        USE_MOCK_AWS: "false"
+        SERVE_FRONTEND: "true"
+        BEDROCK_REGION: !Ref BedrockRegion
+        BEDROCK_MODEL_ID: !Ref BedrockModelId
+        NEEDS_TABLE: !Ref NeedsTable
+        SHELTERS_TABLE: !Ref SheltersTable
+        PLEDGES_TABLE: !Ref PledgesTable
+        CORS_ORIGINS: !Ref AllowedCorsOrigins
+
+Resources:
+  # -------------------- Amazon DynamoDB Tables (On-Demand / Free-Tier Friendly) --------------------
+  NeedsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub "kambalconnect-needs-${StageName}"
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: id
+          AttributeType: S
+        - AttributeName: city
+          AttributeType: S
+      KeySchema:
+        - AttributeName: id
+          KeyType: HASH
+      GlobalSecondaryIndexes:
+        - IndexName: city-index
+          KeySchema:
+            - AttributeName: city
+              KeyType: HASH
+          Projection:
+            ProjectionType: ALL
+
+  SheltersTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub "kambalconnect-shelters-${StageName}"
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: id
+          AttributeType: S
+      KeySchema:
+        - AttributeName: id
+          KeyType: HASH
+
+  PledgesTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub "kambalconnect-pledges-${StageName}"
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: id
+          AttributeType: S
+        - AttributeName: need_id
+          AttributeType: S
+      KeySchema:
+        - AttributeName: id
+          KeyType: HASH
+      GlobalSecondaryIndexes:
+        - IndexName: need-id-index
+          KeySchema:
+            - AttributeName: need_id
+              KeyType: HASH
+          Projection:
+            ProjectionType: ALL
+
+  # -------------------- HTTP API Gateway --------------------
+  HttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      StageName: $default
+      CorsConfiguration:
+        AllowOrigins:
+          - "*"
+        AllowHeaders:
+          - Content-Type
+          - Authorization
+        AllowMethods:
+          - GET
+          - POST
+          - PATCH
+          - DELETE
+          - OPTIONS
+
+  # -------------------- AWS Lambda (FastAPI + Mangum) --------------------
+  ApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub "kambalconnect-api-${StageName}"
+      CodeUri: backend/
+      Handler: app.main.handler
+      Description: KambalConnect FastAPI serverless backend (serves REST API + SPA frontend over HTTPS)
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref NeedsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref SheltersTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref PledgesTable
+        - Statement:
+            - Sid: BedrockConverseAccess
+              Effect: Allow
+              Action:
+                - bedrock:InvokeModel
+                - bedrock:InvokeModelWithResponseStream
+              Resource:
+                - "arn:aws:bedrock:*::foundation-model/*"
+                - !Sub "arn:aws:bedrock:*:${AWS::AccountId}:inference-profile/*"
+      Events:
+        Root:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /
+            Method: ANY
+        ProxyAll:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /{proxy+}
+            Method: ANY
+
+  # -------------------- Static Frontend Storage (Private S3 + Optional CloudFront OAC) --------------------
+  FrontendBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+
+  CloudFrontOAC:
+    Type: AWS::CloudFront::OriginAccessControl
+    Condition: UseCloudFront
+    Properties:
+      OriginAccessControlConfig:
+        Name: !Sub "kambalconnect-oac-${StageName}-${AWS::StackName}"
+        OriginAccessControlOriginType: s3
+        SigningBehavior: always
+        SigningProtocol: sigv4
+
+  FrontendDistribution:
+    Type: AWS::CloudFront::Distribution
+    Condition: UseCloudFront
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        Comment: !Sub "KambalConnect Web App (${StageName})"
+        DefaultRootObject: index.html
+        PriceClass: PriceClass_200
+        Origins:
+          - Id: S3Origin
+            DomainName: !GetAtt FrontendBucket.RegionalDomainName
+            OriginAccessControlId: !GetAtt CloudFrontOAC.Id
+            S3OriginConfig:
+              OriginAccessIdentity: ""
+        DefaultCacheBehavior:
+          TargetOriginId: S3Origin
+          ViewerProtocolPolicy: redirect-to-https
+          AllowedMethods: [GET, HEAD, OPTIONS]
+          CachedMethods: [GET, HEAD]
+          Compress: true
+          CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6
+        CustomErrorResponses:
+          - ErrorCode: 403
+            ResponseCode: 200
+            ResponsePagePath: /index.html
+          - ErrorCode: 404
+            ResponseCode: 200
+            ResponsePagePath: /index.html
+
+  FrontendBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Condition: UseCloudFront
+    Properties:
+      Bucket: !Ref FrontendBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: AllowCloudFrontOACRead
+            Effect: Allow
+            Principal:
+              Service: cloudfront.amazonaws.com
+            Action: s3:GetObject
+            Resource: !Sub "${FrontendBucket.Arn}/*"
+            Condition:
+              StringEquals:
+                AWS:SourceArn: !Sub "arn:aws:cloudfront::${AWS::AccountId}:distribution/${FrontendDistribution}"
+
+Outputs:
+  ApiUrl:
+    Description: Deployed HTTP API Gateway base URL
+    Value: !Sub "https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com"
+  WebsiteUrl:
+    Description: Live HTTPS URL for KambalConnect web app
+    Value: !If
+      - UseCloudFront
+      - !Sub "https://${FrontendDistribution.DomainName}"
+      - !Sub "https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com"
+  FrontendBucketName:
+    Description: S3 bucket name storing frontend/ static files
+    Value: !Ref FrontendBucket
+  CloudFrontDistributionId:
+    Description: CloudFront distribution ID (blank when EnableCloudFront=false)
+    Value: !If
+      - UseCloudFront
+      - !Ref FrontendDistribution
+      - ""
+  NeedsTableName:
+    Value: !Ref NeedsTable
+  SheltersTableName:
+    Value: !Ref SheltersTable
+  PledgesTableName:
+    Value: !Ref PledgesTable
