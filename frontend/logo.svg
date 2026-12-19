@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none" role="img" aria-label="KambalConnect logo">
+  <defs>
+    <linearGradient id="kc-bg" x1="0" y1="0" x2="128" y2="128" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0B132B"/>
+      <stop offset="55%" stop-color="#14213D"/>
+      <stop offset="100%" stop-color="#1E1B4B"/>
+    </linearGradient>
+    <linearGradient id="kc-pin" x1="64" y1="16" x2="64" y2="108" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FCD34D"/>
+      <stop offset="48%" stop-color="#F59E0B"/>
+      <stop offset="100%" stop-color="#EA580C"/>
+    </linearGradient>
+    <linearGradient id="kc-fold" x1="38" y1="54" x2="90" y2="82" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFBEB"/>
+      <stop offset="100%" stop-color="#FDE68A"/>
+    </linearGradient>
+    <radialGradient id="kc-glow" cx="50%" cy="32%" r="55%">
+      <stop offset="0%" stop-color="#F59E0B" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#F59E0B" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <!-- Rounded dark winter badge -->
+  <rect x="4" y="4" width="120" height="120" rx="30" fill="url(#kc-bg)" stroke="#F59E0B" stroke-opacity="0.32" stroke-width="2.5"/>
+  <rect x="4" y="4" width="120" height="120" rx="30" fill="url(#kc-glow)"/>
+
+  <!-- Subtle winter snow sparkles -->
+  <circle cx="27" cy="30" r="2.2" fill="#BAE6FD" opacity="0.75"/>
+  <circle cx="101" cy="28" r="2.6" fill="#E0F2FE" opacity="0.65"/>
+  <circle cx="23" cy="86" r="1.8" fill="#BAE6FD" opacity="0.5"/>
+  <circle cx="104" cy="80" r="2.0" fill="#FDE68A" opacity="0.55"/>
+
+  <!-- Map Location Pin silhouette -->
+  <path d="M64 18C43.565 18 27 34.39 27 54.61C27 79.42 56.67 101.95 61.96 105.78C63.18 106.66 64.82 106.66 66.04 105.78C71.33 101.95 101 79.42 101 54.61C101 34.39 84.435 18 64 18Z" fill="url(#kc-pin)"/>
+
+  <!-- Inner cutout circle (warm sanctuary) -->
+  <circle cx="64" cy="54" r="24" fill="#0F172A"/>
+
+  <!-- Folded blanket / warm wave embrace emblem -->
+  <path d="M47 59C51.5 52 57.5 48.5 64 48.5C70.5 48.5 76.5 52 81 59C76.8 66.5 70.8 70.5 64 70.5C57.2 70.5 51.2 66.5 47 59Z" fill="url(#kc-fold)"/>
+  <path d="M49 59.5C54 55.5 59 54 64 54C69 54 74 55.5 79 59.5" stroke="#D97706" stroke-width="2.6" stroke-linecap="round"/>
+
+  <!-- Warmth ember flame above blanket -->
+  <path d="M64 33C60.5 38.2 58 41.2 58 45C58 48.314 60.686 51 64 51C67.314 51 70 48.314 70 45C70 41.2 67.5 38.2 64 33Z" fill="#FBBF24"/>
+  <path d="M64 39.2C62.4 41.5 61.3 43 61.3 44.8C61.3 46.29 62.51 47.5 64 47.5C65.49 47.5 66.7 46.29 66.7 44.8C66.7 43 65.6 41.5 64 39.2Z" fill="#FFFBEB"/>
+
+  <!-- Ground ripple ring -->
+  <ellipse cx="64" cy="111" rx="18" ry="3.2" fill="#F59E0B" opacity="0.32"/>
+</svg>

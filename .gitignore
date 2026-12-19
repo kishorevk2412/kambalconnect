@@ -8,6 +8,8 @@ venv/
 # Local demo runtime data
 backend/data/local_store.json
 backend/data/*.tmp
+demo/_build/
+demo/_raw/
 
 # Environment & AWS SAM artifacts
 .env

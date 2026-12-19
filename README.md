@@ -1,9 +1,14 @@
-# KambalConnect 🔥
+<p align="center">
+  <img src="assets/kambalconnect-cover.png" alt="KambalConnect — AWS Winter Hacks 2026" width="100%" />
+</p>
+
+# KambalConnect
 
 **Hyperlocal Cold-Wave Relief & Night Shelter (*Rain Basera*) Coordinator for India**  
 Built for **WeMakeDevs × AWS Builder Center — Winter Hacks 2026** (*Bharat Builds Tour*).
 
 🌐 **Live AWS Demo (HTTPS):** **[https://sj8em0a9ub.execute-api.ap-south-1.amazonaws.com](https://sj8em0a9ub.execute-api.ap-south-1.amazonaws.com)**  
+🎬 **Demo Video (2:06):** **[https://youtu.be/toGsXgc7ark](https://youtu.be/toGsXgc7ark)**  
 🩺 **Live Health Check:** [https://sj8em0a9ub.execute-api.ap-south-1.amazonaws.com/api/health](https://sj8em0a9ub.execute-api.ap-south-1.amazonaws.com/api/health) · **Swagger API Docs:** [https://sj8em0a9ub.execute-api.ap-south-1.amazonaws.com/docs](https://sj8em0a9ub.execute-api.ap-south-1.amazonaws.com/docs)
 
 > *Turn messy Hindi, Hinglish, and English WhatsApp help requests into live, actionable relief pins on a map — so blankets, warm meals, and shelter beds reach the right spot fast, without double-delivering.*

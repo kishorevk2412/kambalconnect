@@ -1,11 +1,18 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
-  <rect width="64" height="64" rx="16" fill="#0F172A"/>
-  <path d="M32 10C25 20 18 27 18 37C18 44.732 24.268 51 32 51C39.732 51 46 44.732 46 37C46 27 39 20 32 10Z" fill="url(#warm)"/>
-  <path d="M32 24C28.5 29.5 25 33.2 25 38.5C25 42.642 28.134 46 32 46C35.866 46 39 42.642 39 38.5C39 33.2 35.5 29.5 32 24Z" fill="#FEF3C7"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
   <defs>
-    <linearGradient id="warm" x1="32" y1="10" x2="32" y2="51" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#F59E0B"/>
-      <stop offset="1" stop-color="#EA580C"/>
+    <linearGradient id="kc-bg" x1="0" y1="0" x2="128" y2="128" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0B132B"/>
+      <stop offset="100%" stop-color="#1E1B4B"/>
+    </linearGradient>
+    <linearGradient id="kc-pin" x1="64" y1="16" x2="64" y2="108" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FCD34D"/>
+      <stop offset="50%" stop-color="#F59E0B"/>
+      <stop offset="100%" stop-color="#EA580C"/>
     </linearGradient>
   </defs>
+  <rect x="4" y="4" width="120" height="120" rx="30" fill="url(#kc-bg)"/>
+  <path d="M64 18C43.565 18 27 34.39 27 54.61C27 79.42 56.67 101.95 61.96 105.78C63.18 106.66 64.82 106.66 66.04 105.78C71.33 101.95 101 79.42 101 54.61C101 34.39 84.435 18 64 18Z" fill="url(#kc-pin)"/>
+  <circle cx="64" cy="54" r="24" fill="#0F172A"/>
+  <path d="M47 59C51.5 52 57.5 48.5 64 48.5C70.5 48.5 76.5 52 81 59C76.8 66.5 70.8 70.5 64 70.5C57.2 70.5 51.2 66.5 47 59Z" fill="#FEF3C7"/>
+  <path d="M64 33C60.5 38.2 58 41.2 58 45C58 48.314 60.686 51 64 51C67.314 51 70 48.314 70 45C70 41.2 67.5 38.2 64 33Z" fill="#FBBF24"/>
 </svg>
