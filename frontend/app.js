@@ -40,8 +40,14 @@ const state = {
   zonesLayer: null,
   markersLayer: null,
   userMarker: null,
+  userAccuracyCircle: null,
+  userLocation: null,
   routeMap: null,
+  routeBaseGroup: null,
+  routeBasemapStyle: "roadmap",
   routeLayer: null,
+  planStart: null,
+  planCustomStops: [],
   lastWhatsappBrief: "",
 };
 
@@ -418,32 +424,74 @@ function setBasemap(style) {
   });
 }
 
+function renderUserLocationPin(lat, lng, accuracy = null, sourceLabel = "Your location") {
+  if (state.userMarker) state.map.removeLayer(state.userMarker);
+  if (state.userAccuracyCircle) state.map.removeLayer(state.userAccuracyCircle);
+
+  state.userLocation = { lat, lng, label: sourceLabel };
+
+  if (accuracy && accuracy > 30) {
+    state.userAccuracyCircle = L.circle([lat, lng], {
+      radius: Math.min(accuracy, 15000),
+      color: "#2563eb",
+      weight: 1.5,
+      dashArray: "4,4",
+      fillColor: "#3b82f6",
+      fillOpacity: 0.12,
+      interactive: false,
+    }).addTo(state.map);
+  }
+
+  const accText = accuracy
+    ? accuracy >= 1000
+      ? `±${(accuracy / 1000).toFixed(1)} km (laptop Wi-Fi/IP — drag dot to fix)`
+      : `±${Math.round(accuracy)} m`
+    : "Exact pin (drag to adjust)";
+
+  state.userMarker = L.marker([lat, lng], {
+    draggable: true,
+    icon: L.divIcon({
+      className: "",
+      html: `<div class="kc-user-dot"></div>`,
+      iconSize: [16, 16],
+      iconAnchor: [8, 8],
+    }),
+    zIndexOffset: 900,
+  })
+    .bindTooltip(`${escapeHtml(sourceLabel)} · ${accText}`, {
+      className: "kc-tooltip",
+      direction: "top",
+    })
+    .on("dragend", (ev) => {
+      const p = ev.target.getLatLng();
+      renderUserLocationPin(p.lat, p.lng, null, "Your exact pin");
+      showToast("Updated your exact location! Use it in Drive Planner.", "success");
+    })
+    .addTo(state.map);
+}
+
 function locateUserOnMap() {
   if (!navigator.geolocation) {
     showToast("GPS location is not supported in this browser.", "error");
     return;
   }
-  showToast("Finding your location…", "info");
+  showToast("Finding high-accuracy location…", "info");
   navigator.geolocation.getCurrentPosition(
     (pos) => {
-      const { latitude, longitude } = pos.coords;
-      if (state.userMarker) state.map.removeLayer(state.userMarker);
-      state.userMarker = L.marker([latitude, longitude], {
-        icon: L.divIcon({
-          className: "",
-          html: `<div class="kc-user-dot"></div>`,
-          iconSize: [16, 16],
-          iconAnchor: [8, 8],
-        }),
-        zIndexOffset: 900,
-      })
-        .bindTooltip("Your live location", { className: "kc-tooltip", direction: "top" })
-        .addTo(state.map);
-      state.map.flyTo([latitude, longitude], 13, { duration: 0.9 });
-      showToast("Centered on your location!", "success");
+      const { latitude, longitude, accuracy } = pos.coords;
+      renderUserLocationPin(latitude, longitude, accuracy, "Your location");
+      state.map.flyTo([latitude, longitude], accuracy > 1500 ? 12 : 14, { duration: 0.9 });
+      if (accuracy && accuracy > 500) {
+        showToast(
+          `Approx location (±${(accuracy / 1000).toFixed(1)} km via Wi-Fi/IP). Drag the blue dot to your exact street!`,
+          "info"
+        );
+      } else {
+        showToast("Centered on your exact GPS location!", "success");
+      }
     },
-    () => showToast("Location permission denied — pick a city pill instead.", "error"),
-    { enableHighAccuracy: true, timeout: 8000 }
+    () => showToast("Location permission denied — pick a city pill or search in Drive Planner.", "error"),
+    { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
   );
 }
 
@@ -958,11 +1006,146 @@ async function submitShelterUpdate(event) {
   }
 }
 
-// -------------------- AI Drive Planner --------------------
+// -------------------- AI Drive Planner (Real OSRM Road Routing + Multi-Location) --------------------
+
+function setRouteBasemap(style) {
+  state.routeBasemapStyle = style === "satellite" ? "satellite" : "roadmap";
+  if (state.routeBaseGroup && BASEMAPS[state.routeBasemapStyle]) {
+    state.routeBaseGroup.clearLayers();
+    BASEMAPS[state.routeBasemapStyle].layers.forEach((ld) => {
+      L.tileLayer(ld.url, ld.options).addTo(state.routeBaseGroup);
+    });
+  }
+  document.querySelectorAll(".rmap-btn").forEach((btn) => {
+    const active = btn.dataset.rmap === state.routeBasemapStyle;
+    btn.className = active
+      ? "rmap-btn px-2 py-0.5 rounded-md bg-slate-900 text-white"
+      : "rmap-btn px-2 py-0.5 rounded-md text-slate-600 hover:bg-slate-200";
+  });
+}
+
+function renderCustomStopChips() {
+  const box = document.getElementById("plan-custom-stops-chips");
+  if (!box) return;
+  if (!state.planCustomStops.length) {
+    box.innerHTML = `<span>No custom stops added yet — add any landmark, station, or hospital above.</span>`;
+    return;
+  }
+  box.innerHTML = state.planCustomStops
+    .map(
+      (s, i) => `
+      <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-blue-100 text-blue-900 border border-blue-200 font-bold text-[11px]">
+        ${escapeHtml(s.label)}
+        <button type="button" onclick="removeCustomStop(${i})" class="text-blue-700 hover:text-red-600 font-extrabold leading-none" title="Remove">×</button>
+      </span>`
+    )
+    .join("");
+}
+
+function removeCustomStop(idx) {
+  state.planCustomStops.splice(idx, 1);
+  renderCustomStopChips();
+  generateDrivePlan();
+}
+
+function clearPlanStart() {
+  state.planStart = null;
+  document.getElementById("plan-start-input").value = "";
+  document.getElementById("plan-start-chip").innerHTML =
+    `Using nearest <strong>Rain Basera</strong> / city center (or set your exact spot above).`;
+  generateDrivePlan();
+}
+
+async function useMyLocationAsStart() {
+  if (state.userLocation) {
+    state.planStart = { ...state.userLocation, label: state.userLocation.label || "My Live Location" };
+    document.getElementById("plan-start-chip").innerHTML =
+      `<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 font-bold">Start A: ${escapeHtml(state.planStart.label)} <button type="button" onclick="clearPlanStart()" class="hover:text-red-600">×</button></span>`;
+    showToast("Starting point set to your pin!", "success");
+    generateDrivePlan();
+    return;
+  }
+  if (!navigator.geolocation) {
+    showToast("GPS not supported — type a starting address instead.", "error");
+    return;
+  }
+  showToast("Fetching your location…", "info");
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      const { latitude, longitude, accuracy } = pos.coords;
+      state.userLocation = { lat: latitude, lng: longitude, label: "My Live Location" };
+      state.planStart = { ...state.userLocation };
+      const accMsg = accuracy && accuracy > 500 ? ` (±${(accuracy / 1000).toFixed(1)} km)` : "";
+      document.getElementById("plan-start-chip").innerHTML =
+        `<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 font-bold">Start A: My Location${accMsg} <button type="button" onclick="clearPlanStart()" class="hover:text-red-600">×</button></span>`;
+      showToast("Start set to your location!", "success");
+      generateDrivePlan();
+    },
+    () => showToast("Location blocked — type a starting place above.", "error"),
+    { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+  );
+}
+
+async function geocodeIndiaPlace(query) {
+  const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=in&q=${encodeURIComponent(query)}`;
+  const res = await fetch(url, { headers: { Accept: "application/json" } });
+  if (!res.ok) throw new Error("Location lookup unavailable right now.");
+  const items = await res.json();
+  if (!items || !items.length) throw new Error(`Could not find "${query}" in India. Try adding the city name.`);
+  const hit = items[0];
+  const shortLabel = (hit.display_name || query).split(",").slice(0, 2).join(",").trim();
+  return { lat: parseFloat(hit.lat), lng: parseFloat(hit.lon), label: shortLabel };
+}
+
+async function searchPlanLocation(role) {
+  const city = document.getElementById("plan-city").value || "";
+  const inputId = role === "start" ? "plan-start-input" : "plan-add-stop-input";
+  const raw = document.getElementById(inputId).value.trim();
+  if (raw.length < 3) {
+    showToast("Type a place name first (e.g. Gandhi Maidan Patna).", "error");
+    return;
+  }
+  const q = raw.toLowerCase().includes(city.toLowerCase().split(" ")[0]) ? raw : `${raw}, ${city}`;
+  showToast(`Searching "${raw}"…`, "info");
+  try {
+    const loc = await geocodeIndiaPlace(q);
+    if (role === "start") {
+      state.planStart = loc;
+      document.getElementById("plan-start-chip").innerHTML =
+        `<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 font-bold">Start A: ${escapeHtml(loc.label)} <button type="button" onclick="clearPlanStart()" class="hover:text-red-600">×</button></span>`;
+      showToast(`Starting point set: ${loc.label}`, "success");
+    } else {
+      state.planCustomStops.push(loc);
+      document.getElementById(inputId).value = "";
+      renderCustomStopChips();
+      showToast(`Added stop: ${loc.label}`, "success");
+    }
+    await generateDrivePlan();
+  } catch (err) {
+    showToast(err.message, "error");
+  }
+}
+
+async function fetchRealRoadRoute(waypoints) {
+  if (waypoints.length < 2) return null;
+  const coordStr = waypoints.map((w) => `${w.lng},${w.lat}`).join(";");
+  const url = `https://router.project-osrm.org/route/v1/driving/${coordStr}?overview=full&geometries=geojson`;
+  const res = await fetch(url);
+  if (!res.ok) return null;
+  const data = await res.json();
+  if (data.code !== "Ok" || !data.routes || !data.routes.length) return null;
+  const route = data.routes[0];
+  return {
+    latlngs: route.geometry.coordinates.map(([lng, lat]) => [lat, lng]),
+    distanceKm: route.distance / 1000,
+    durationMin: Math.max(5, Math.round(route.duration / 60)),
+  };
+}
 
 async function generateDrivePlan() {
+  const city = document.getElementById("plan-city").value;
   const payload = {
-    city: document.getElementById("plan-city").value,
+    city,
     vehicle: document.getElementById("plan-vehicle").value,
     available_blankets: parseInt(document.getElementById("plan-blankets").value, 10) || 0,
     available_meals: parseInt(document.getElementById("plan-meals").value, 10) || 0,
@@ -974,32 +1157,111 @@ async function generateDrivePlan() {
     document.getElementById("planner-empty").classList.add("hidden");
     document.getElementById("planner-output").classList.remove("hidden");
 
-    document.getElementById("plan-meta-time").textContent = `~${plan.estimated_duration_minutes} min drive`;
-    document.getElementById("plan-meta-dist").textContent = `~${plan.estimated_distance_km} km`;
-    document.getElementById("plan-meta-people").textContent = `${plan.total_people_helped} people reached`;
-    document.getElementById("plan-engine").textContent = plan.engine;
-    document.getElementById("plan-summary").textContent = plan.summary;
+    // Pick a real Starting Point (A): user's chosen start OR nearest Rain Basera in that city!
+    const cityShelter = state.shelters.find((s) => s.city === city);
+    const startPoint = state.planStart
+      ? { ...state.planStart, isCustomStart: true }
+      : cityShelter
+      ? { lat: cityShelter.lat, lng: cityShelter.lng, label: cityShelter.name, isShelter: true }
+      : null;
 
-    document.getElementById("plan-stops-list").innerHTML = plan.stops.length
-      ? plan.stops
-          .map(
-            (s) => `
-        <div class="flex items-start gap-3 p-3.5 rounded-xl border border-slate-200 bg-slate-50/70">
-          <div class="w-8 h-8 rounded-full bg-slate-900 text-amber-400 font-extrabold text-sm flex items-center justify-center shrink-0">${s.order}</div>
+    // Combine API alert stops + user-added custom stops so even 1-alert cities have a real multi-stop route!
+    const combinedStops = [
+      ...plan.stops.map((s) => ({ ...s, isCustom: false })),
+      ...state.planCustomStops.map((c, idx) => ({
+        order: plan.stops.length + idx + 1,
+        need_id: `custom-${idx}`,
+        landmark: c.label,
+        urgency: "normal",
+        people_count: 0,
+        deliver_blankets: 0,
+        deliver_meals: 0,
+        action_tip: "Custom added location stop — confirm local relief needs on arrival.",
+        lat: c.lat,
+        lng: c.lng,
+        isCustom: true,
+      })),
+    ];
+
+    const waypoints = [
+      ...(startPoint ? [{ lat: startPoint.lat, lng: startPoint.lng, label: startPoint.label }] : []),
+      ...combinedStops.map((s) => ({ lat: s.lat, lng: s.lng, label: s.landmark })),
+    ];
+
+    // Fetch REAL road-following route from OSRM
+    let road = null;
+    try {
+      road = await fetchRealRoadRoute(waypoints);
+    } catch (_) {
+      road = null;
+    }
+
+    const totalKm = road ? road.distanceKm.toFixed(1) : plan.estimated_distance_km;
+    const totalMin = road
+      ? Math.max(10, road.durationMin + combinedStops.length * 8)
+      : plan.estimated_duration_minutes;
+
+    document.getElementById("plan-meta-time").textContent = `~${totalMin} min drive`;
+    document.getElementById("plan-meta-dist").textContent = `${totalKm} km road`;
+    document.getElementById("plan-meta-people").textContent = `${plan.total_people_helped} people reached`;
+    document.getElementById("plan-route-source").textContent = road ? "Live Road Route · OSRM" : "Approx Direct Line";
+    document.getElementById("plan-route-source").className = road
+      ? "px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 text-[10px] font-bold"
+      : "px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold";
+    document.getElementById("plan-engine").textContent = plan.engine;
+    document.getElementById("plan-summary").textContent = startPoint
+      ? `Starting from ${startPoint.label} → ${combinedStops.length} stop(s) across ${city} (${totalKm} km by road, ~${totalMin} min incl. handoffs).`
+      : plan.summary;
+
+    // Build Google Maps multi-stop turn-by-turn link
+    const gmapsUrl =
+      waypoints.length >= 2
+        ? `https://www.google.com/maps/dir/${waypoints.map((w) => `${w.lat},${w.lng}`).join("/")}`
+        : waypoints.length === 1
+        ? `https://www.google.com/maps/search/?api=1&query=${waypoints[0].lat},${waypoints[0].lng}`
+        : "#";
+    document.getElementById("plan-gmaps-link").href = gmapsUrl;
+
+    // Render stop cards (including Start A card!)
+    const startCard = startPoint
+      ? `
+        <div class="flex items-start gap-3 p-3.5 rounded-xl border border-emerald-200 bg-emerald-50/70">
+          <div class="w-8 h-8 rounded-full bg-emerald-600 text-white font-extrabold text-sm flex items-center justify-center shrink-0">A</div>
+          <div class="flex-1 space-y-0.5">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <span class="font-bold text-emerald-950 text-sm">${escapeHtml(startPoint.label)}</span>
+              <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold uppercase">${startPoint.isCustomStart ? "Your Start" : "Rain Basera Start"}</span>
+            </div>
+            <p class="text-[11px] text-emerald-800/80">Load supplies & begin driving route from here.</p>
+          </div>
+        </div>`
+      : "";
+
+    const stopCards = combinedStops
+      .map(
+        (s, idx) => `
+        <div class="flex items-start gap-3 p-3.5 rounded-xl border ${s.isCustom ? "border-blue-200 bg-blue-50/60" : "border-slate-200 bg-slate-50/70"}">
+          <div class="w-8 h-8 rounded-full ${s.isCustom ? "bg-blue-600 text-white" : "bg-slate-900 text-amber-400"} font-extrabold text-sm flex items-center justify-center shrink-0">${idx + 1}</div>
           <div class="flex-1 space-y-1">
             <div class="flex items-center justify-between gap-2 flex-wrap">
               <span class="font-bold text-slate-900 text-sm">${escapeHtml(s.landmark)}</span>
-              ${urgencyBadge(s.urgency)}
+              ${s.isCustom ? `<span class="px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 text-[10px] font-bold uppercase">Custom Stop</span>` : urgencyBadge(s.urgency)}
             </div>
-            <div class="text-xs font-semibold text-slate-600">
-              Drop: <span class="text-amber-700">${s.deliver_blankets} blankets</span> · <span class="text-emerald-700">${s.deliver_meals} meals</span> (${s.people_count} people)
-            </div>
+            ${
+              s.isCustom
+                ? `<div class="text-xs font-semibold text-blue-800">Added custom destination stop</div>`
+                : `<div class="text-xs font-semibold text-slate-600">Drop: <span class="text-amber-700">${s.deliver_blankets} blankets</span> · <span class="text-emerald-700">${s.deliver_meals} meals</span> (${s.people_count} people)</div>`
+            }
             <p class="text-[11px] text-slate-500">${escapeHtml(s.action_tip)}</p>
           </div>
         </div>`
-          )
-          .join("")
-      : `<div class="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold">All pins in ${escapeHtml(plan.city)} are already covered! Use your supplies to restock a Rain Basera shelter.</div>`;
+      )
+      .join("");
+
+    document.getElementById("plan-stops-list").innerHTML =
+      combinedStops.length > 0
+        ? startCard + stopCards
+        : `<div class="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold">All pins in ${escapeHtml(plan.city)} are already covered! Add a custom stop above to plan a drive.</div>`;
 
     document.getElementById("plan-checklist").innerHTML = plan.packing_checklist
       .map((c) => `<li class="flex items-start gap-2"><span class="text-emerald-600 font-bold">✓</span><span>${escapeHtml(c)}</span></li>`)
@@ -1008,31 +1270,67 @@ async function generateDrivePlan() {
       .map((c) => `<li class="flex items-start gap-2"><span class="text-indigo-600 font-bold">•</span><span>${escapeHtml(c)}</span></li>`)
       .join("");
 
-    state.lastWhatsappBrief = plan.whatsapp_brief;
-    document.getElementById("plan-whatsapp").textContent = plan.whatsapp_brief;
+    const waStops = combinedStops
+      .map((s, idx) => `${idx + 1}. ${s.landmark}${s.isCustom ? " (Custom Stop)" : ` — ${s.deliver_blankets} blankets, ${s.deliver_meals} meals`}`)
+      .join("\n");
+    state.lastWhatsappBrief = `*KambalConnect ${city} Drive* (${totalKm} km · ~${totalMin} min)\nStart A: ${startPoint ? startPoint.label : city}\n${waStops}\nGoogle Maps: ${gmapsUrl}`;
+    document.getElementById("plan-whatsapp").textContent = state.lastWhatsappBrief;
 
-    // Render mini route map
+    // Render Google-Maps-style real road route map
     if (!state.routeMap) {
       state.routeMap = L.map("route-map", { minZoom: 4, maxZoom: 20 }).setView([28.64, 77.22], 12);
-      const rLayer = BASEMAPS.satellite.layers[0];
-      L.tileLayer(rLayer.url, rLayer.options).addTo(state.routeMap);
+      state.routeBaseGroup = L.layerGroup().addTo(state.routeMap);
       state.routeLayer = L.layerGroup().addTo(state.routeMap);
+      setRouteBasemap(state.routeBasemapStyle);
     }
     state.routeLayer.clearLayers();
-    if (plan.stops.length > 0) {
-      const coords = plan.stops.map((s) => [s.lat, s.lng]);
-      L.polyline(coords, { color: "#d97706", weight: 3.5, dashArray: "6,6" }).addTo(state.routeLayer);
-      plan.stops.forEach((s) => {
-        L.marker([s.lat, s.lng], { icon: makePinIcon("kc-pin-route", `${s.order}`, 28) })
-          .bindPopup(`<strong>Stop ${s.order}:</strong> ${escapeHtml(s.landmark)}`)
+
+    if (waypoints.length > 0) {
+      const routeLatLngs = road ? road.latlngs : waypoints.map((w) => [w.lat, w.lng]);
+
+      // Two-layer bold Google-Maps-style road casing + vibrant route line!
+      if (routeLatLngs.length >= 2) {
+        L.polyline(routeLatLngs, {
+          color: "#0f172a",
+          weight: 9,
+          opacity: 0.72,
+          lineCap: "round",
+          lineJoin: "round",
+        }).addTo(state.routeLayer);
+        L.polyline(routeLatLngs, {
+          color: road ? "#2563eb" : "#f59e0b",
+          weight: 5.5,
+          opacity: 0.96,
+          dashArray: road ? null : "8,8",
+          lineCap: "round",
+          lineJoin: "round",
+        }).addTo(state.routeLayer);
+      }
+
+      if (startPoint) {
+        L.marker([startPoint.lat, startPoint.lng], {
+          icon: makePinIcon("kc-pin-start", "A", 32),
+          zIndexOffset: 600,
+        })
+          .bindPopup(`<strong>Start A:</strong> ${escapeHtml(startPoint.label)}`)
+          .addTo(state.routeLayer);
+      }
+
+      combinedStops.forEach((s, idx) => {
+        L.marker([s.lat, s.lng], {
+          icon: makePinIcon(s.isCustom ? "kc-pin-custom" : "kc-pin-route", `${idx + 1}`, 30),
+          zIndexOffset: 500,
+        })
+          .bindPopup(`<strong>Stop ${idx + 1}:</strong> ${escapeHtml(s.landmark)}`)
           .addTo(state.routeLayer);
       });
+
       setTimeout(() => {
         state.routeMap.invalidateSize();
-        state.routeMap.fitBounds(L.latLngBounds(coords).pad(0.25), { maxZoom: 14 });
+        state.routeMap.fitBounds(L.latLngBounds(routeLatLngs).pad(0.22), { maxZoom: 15 });
       }, 90);
     }
-    showToast(`Route built for ${plan.city}!`, "success");
+    showToast(road ? `Real road route built (${totalKm} km)!` : `Route built for ${plan.city}!`, "success");
     refreshIcons();
   } catch (err) {
     showToast(err.message, "error");
